@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trade History - TradingView Webhook Bot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Trade History</h1>
+            <p class="subtitle">All executed trades from Binance Testnet</p>
+        </header>
+
+        <div class="navigation">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back to Dashboard</a>
+            <button onclick="refreshTrades()" class="btn btn-primary">Refresh</button>
+        </div>
+
+        <div class="trades-section">
+            <div id="loading" class="loading">Loading trades...</div>
+            <div id="tradesContainer">
+                {% if trades %}
+                <table class="trades-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Symbol</th>
+                            <th>Signal</th>
+                            <th>Order ID</th>
+                            <th>Status</th>
+                            <th>Strategy ID</th>
+                            <th>Price</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tradesTableBody">
+                        {% for trade in trades|reverse %}
+                        <tr>
+                            <td>{{ trade.logged_at or trade.get('logged_at', 'N/A') }}</td>
+                            <td>{{ trade.symbol }}</td>
+                            <td>
+                                <span class="signal-badge signal-{{ trade.signal|lower }}">
+                                    {{ trade.signal|upper }}
+                                </span>
+                            </td>
+                            <td class="order-id">{{ trade.orderId or trade.get('orderId', 'N/A') }}</td>
+                            <td>
+                                <span class="status-badge status-{{ trade.status|lower }}">
+                                    {{ trade.status }}
+                                </span>
+                            </td>
+                            <td>{{ trade.strategy_id or trade.get('strategy_id', 'N/A') }}</td>
+                            <td>
+                                {% if trade.fills and trade.fills|length > 0 and trade.fills[0].price %}
+                                    {% set price = trade.fills[0].price|float %}
+                                    {{ "%.2f"|format(price) }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <p>No trades found. Trades will appear here after webhook executions.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script>
+        // Auto-refresh trades every 30 seconds
+        setInterval(refreshTrades, 30000);
+        
+        // Initial load
+        refreshTrades();
+    </script>
+</body>
+</html>
+

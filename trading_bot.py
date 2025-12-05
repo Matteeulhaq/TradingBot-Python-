@@ -5,7 +5,7 @@ This Flask server receives webhook alerts from TradingView and executes
 market orders on Binance Spot Testnet.
 """
 
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 from binance.client import Client
 from binance.exceptions import BinanceAPIException
 import json
@@ -42,6 +42,24 @@ client = Client(
     api_secret=SECRET_KEY,
     testnet=True  # This sets the base URL to https://testnet.binance.vision
 )
+
+
+def get_trade_history():
+    """
+    Read and return trade history from JSON file.
+    
+    Returns:
+        list: List of trade records, or empty list if file doesn't exist or is invalid
+    """
+    if os.path.exists(TRADE_HISTORY_FILE):
+        try:
+            with open(TRADE_HISTORY_FILE, 'r') as f:
+                trade_history = json.load(f)
+                return trade_history if isinstance(trade_history, list) else []
+        except (json.JSONDecodeError, IOError) as e:
+            print(f"Error reading trade_history.json: {e}")
+            return []
+    return []
 
 
 def log_trade(trade_data):
@@ -214,6 +232,36 @@ def webhook():
         }), 500
 
 
+@app.route('/')
+def index():
+    """Homepage dashboard."""
+    return render_template('index.html')
+
+
+@app.route('/trades')
+def trades():
+    """Trade history page."""
+    trade_history = get_trade_history()
+    return render_template('trades.html', trades=trade_history)
+
+
+@app.route('/api/trades', methods=['GET'])
+def api_trades():
+    """API endpoint to get trade history as JSON."""
+    trade_history = get_trade_history()
+    return jsonify({'trades': trade_history}), 200
+
+
+@app.route('/api/status', methods=['GET'])
+def api_status():
+    """API endpoint to get server status."""
+    return jsonify({
+        'status': 'healthy',
+        'service': 'TradingView Webhook Bot',
+        'trade_size_quote': TRADE_SIZE_QUOTE
+    }), 200
+
+
 @app.route('/health', methods=['GET'])
 def health():
     """Health check endpoint."""
@@ -225,5 +273,7 @@ if __name__ == '__main__':
     print(f"Trade size (quote): {TRADE_SIZE_QUOTE} USDT")
     print("Server running on http://localhost:5000")
     print("Webhook endpoint: http://localhost:5000/webhook")
+    print("Dashboard: http://localhost:5000/")
+    print("Trade History: http://localhost:5000/trades")
     app.run(host='0.0.0.0', port=5000, debug=True)
 
